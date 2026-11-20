@@ -1,0 +1,45 @@
+# MANUAL pipeline: deletes one environment to save your Azure credits.
+# Never runs on its own. In Azure DevOps: Pipelines > (this pipeline) > Run
+# pipeline > choose the environment > Run.
+# To recreate it later, simply re-run the main pipeline.
+
+trigger: none
+pr: none
+
+parameters:
+  - name: environment
+    displayName: 'Environment to destroy'
+    type: string
+    default: dev
+    values: [dev, prod]
+
+variables:
+  # Same values as in .azure-pipelines.yml
+  azureServiceConnection: 'sc-flights'
+  tfstateResourceGroup: 'rg-flights-bootstrap'
+  tfstateStorageAccount: 'CHANGE_ME'
+  acrName: 'CHANGE_ME'
+  terraformVersion: '1.13.3'
+
+pool:
+  vmImage: ubuntu-latest
+
+jobs:
+  - job: destroy
+    displayName: 'terraform destroy (${{ parameters.environment }})'
+    steps:
+      - script: bash scripts/ci/install_tools.sh $(terraformVersion)
+        displayName: 'Install Terraform'
+      - task: AzureCLI@2
+        displayName: 'terraform destroy'
+        inputs:
+          azureSubscription: ${{ variables.azureServiceConnection }}
+          scriptType: bash
+          scriptLocation: scriptPath
+          scriptPath: scripts/ci/terraform.sh
+          arguments: destroy ${{ parameters.environment }} latest
+          addSpnToEnvironment: true
+        env:
+          TFSTATE_RG: $(tfstateResourceGroup)
+          TFSTATE_SA: $(tfstateStorageAccount)
+          ACR_NAME: $(acrName)

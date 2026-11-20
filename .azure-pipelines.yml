@@ -1,0 +1,155 @@
+# CI/CD for the flight delays pipeline (chapters 5 and 6, TP5 to TP7).
+#
+#   Pull request to main -> CI only (tests, fmt, tfsec, terraform test, plan)
+#   Merge to main        -> CI -> BUILD image -> CD_DEV (auto) -> CD_PROD (manual approval)
+#
+# Before the first run, replace the 3 CHANGE_ME values below with what
+# scripts/bootstrap.sh printed, and create the service connection and the
+# "flights-prod" environment (see README, step 3).
+
+trigger:
+  branches:
+    include: [main]
+
+pr:
+  branches:
+    include: [main]
+
+variables:
+  azureServiceConnection: 'sc-flights'          # name of your Azure Resource Manager service connection
+  tfstateResourceGroup: 'rg-flights-bootstrap'  # printed by bootstrap.sh
+  tfstateStorageAccount: 'CHANGE_ME'            # printed by bootstrap.sh
+  acrName: 'CHANGE_ME'                          # printed by bootstrap.sh
+  terraformVersion: '1.13.3'
+  imageTag: '$(Build.BuildId)'
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  # ------------------------------------------------------------------ CI
+  - stage: CI
+    displayName: 'CI: tests and validation'
+    jobs:
+      - job: python
+        displayName: 'Python tests'
+        steps:
+          - task: UsePythonVersion@0
+            inputs:
+              versionSpec: '3.11'
+          - script: |
+              pip install -r app/requirements-dev.txt
+              cd app && python -m pytest -q --junitxml=../test-results.xml
+            displayName: 'pytest (pipeline + dashboard)'
+          - task: PublishTestResults@2
+            condition: always()
+            inputs:
+              testResultsFiles: 'test-results.xml'
+
+      - job: terraform
+        displayName: 'Terraform checks + plan'
+        steps:
+          - script: bash scripts/ci/install_tools.sh $(terraformVersion)
+            displayName: 'Install Terraform and tfsec'
+          - script: terraform -chdir=infra fmt -check -recursive
+            displayName: 'terraform fmt -check'
+          - script: tfsec infra --soft-fail
+            displayName: 'tfsec (security scan, report only)'
+          - script: |
+              terraform -chdir=infra init -backend=false -input=false
+              terraform -chdir=infra test
+            displayName: 'terraform test (offline, mocked Azure)'
+          - task: AzureCLI@2
+            displayName: 'terraform plan (dev)'
+            inputs:
+              azureSubscription: ${{ variables.azureServiceConnection }}
+              scriptType: bash
+              scriptLocation: scriptPath
+              scriptPath: scripts/ci/terraform.sh
+              arguments: plan dev $(imageTag)
+              addSpnToEnvironment: true
+            env:
+              TFSTATE_RG: $(tfstateResourceGroup)
+              TFSTATE_SA: $(tfstateStorageAccount)
+              ACR_NAME: $(acrName)
+          - publish: infra/tfplan
+            artifact: tfplan-dev
+            displayName: 'Publish plan artifact'
+
+  # ------------------------------------------------------------------ BUILD
+  - stage: BUILD
+    displayName: 'Build and push the Docker image'
+    dependsOn: CI
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - job: image
+        steps:
+          - task: AzureCLI@2
+            displayName: 'docker build + push to ACR'
+            inputs:
+              azureSubscription: ${{ variables.azureServiceConnection }}
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -euo pipefail
+                az acr login --name $(acrName)
+                IMAGE=$(acrName).azurecr.io/flights
+                docker build -t $IMAGE:$(imageTag) -t $IMAGE:latest app
+                docker push $IMAGE:$(imageTag)
+                docker push $IMAGE:latest
+
+  # ------------------------------------------------------------------ CD DEV
+  - stage: CD_DEV
+    displayName: 'Deploy DEV (automatic)'
+    dependsOn: BUILD
+    condition: succeeded()
+    jobs:
+      - job: deploy_dev
+        steps:
+          - script: bash scripts/ci/install_tools.sh $(terraformVersion)
+            displayName: 'Install Terraform'
+          - task: AzureCLI@2
+            displayName: 'terraform apply (dev)'
+            inputs:
+              azureSubscription: ${{ variables.azureServiceConnection }}
+              scriptType: bash
+              scriptLocation: scriptPath
+              scriptPath: scripts/ci/terraform.sh
+              arguments: apply dev $(imageTag)
+              addSpnToEnvironment: true
+            env:
+              TFSTATE_RG: $(tfstateResourceGroup)
+              TFSTATE_SA: $(tfstateStorageAccount)
+              ACR_NAME: $(acrName)
+
+  # ------------------------------------------------------------------ CD PROD
+  - stage: CD_PROD
+    displayName: 'Deploy PROD (manual approval)'
+    dependsOn: CD_DEV
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      # A "deployment" job targets an Azure DevOps Environment. The approval
+      # configured on that environment pauses the pipeline here until someone
+      # clicks "Approve" (Pipelines > Environments > flights-prod > Approvals).
+      - deployment: deploy_prod
+        environment: flights-prod
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - script: bash scripts/ci/install_tools.sh $(terraformVersion)
+                  displayName: 'Install Terraform'
+                - task: AzureCLI@2
+                  displayName: 'terraform apply (prod)'
+                  inputs:
+                    azureSubscription: ${{ variables.azureServiceConnection }}
+                    scriptType: bash
+                    scriptLocation: scriptPath
+                    scriptPath: scripts/ci/terraform.sh
+                    arguments: apply prod $(imageTag)
+                    addSpnToEnvironment: true
+                  env:
+                    TFSTATE_RG: $(tfstateResourceGroup)
+                    TFSTATE_SA: $(tfstateStorageAccount)
+                    ACR_NAME: $(acrName)

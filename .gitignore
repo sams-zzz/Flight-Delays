@@ -1,0 +1,31 @@
+# Terraform (GitHub's Terraform template, chapter 4)
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+tfplan
+# .terraform.lock.hcl IS committed (it pins provider versions)
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+test-results.xml
+
+# Data (never commit the dataset)
+data/
+local_storage/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store

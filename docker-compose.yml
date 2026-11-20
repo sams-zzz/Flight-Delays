@@ -1,0 +1,34 @@
+# Run the whole project on your laptop, without Azure.
+# The "storage" is the ./local_storage folder instead of Blob Storage.
+#
+#   docker compose run --rm sample      # 1. create fake data (or copy the real data, see README)
+#   docker compose up dashboard         # 2. open http://localhost:8501, load months on the Data page
+#   docker compose run --rm pipeline    # 3. process them (on Azure this runs on a schedule)
+
+x-common: &common
+  build: ./app
+  image: flights:local
+  volumes:
+    - ./local_storage:/data
+  environment:
+    STORAGE_MODE: local
+    LOCAL_STORAGE_ROOT: /data
+    ENVIRONMENT: local
+    PIPELINE_SCHEDULE: "manual (docker compose run --rm pipeline)"
+  user: root
+
+services:
+  dashboard:
+    <<: *common
+    ports:
+      - "8501:8501"
+
+  pipeline:
+    <<: *common
+    command: ["python", "-m", "flights.pipeline"]
+    profiles: ["jobs"]
+
+  sample:
+    <<: *common
+    command: ["python", "-m", "flights.sample", "--out", "/data/source", "--rows", "20000"]
+    profiles: ["jobs"]

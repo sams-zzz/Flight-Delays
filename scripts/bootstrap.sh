@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# ONE-TIME setup, run by ONE member of the group from their laptop (or Azure
+# Cloud Shell) after `az login`. It creates what Terraform itself needs before
+# it can run (same idea as TP4):
+#   * a resource group "rg-flights-bootstrap"
+#   * a storage account + "tfstate" container for the remote Terraform state
+#   * an Azure Container Registry (ACR) to store the Docker image
+# and registers the Azure resource providers the project uses.
+#
+# Usage: bash scripts/bootstrap.sh [location]      (default: francecentral)
+set -euo pipefail
+
+LOCATION="${1:-francecentral}"
+RG="rg-flights-bootstrap"
+SUFFIX="$(az account show --query id -o tsv | tr -d '-' | cut -c1-8)"
+SA="tfstateflights${SUFFIX}"
+ACR="acrflights${SUFFIX}"
+
+echo ">> Subscription: $(az account show --query name -o tsv)"
+echo ">> Registering resource providers (can take a few minutes the first time)"
+for ns in Microsoft.App Microsoft.OperationalInsights Microsoft.KeyVault Microsoft.Storage Microsoft.ContainerRegistry; do
+  az provider register --namespace "$ns" --wait --output none
+  echo "   $ns registered"
+done
+
+echo ">> Resource group ${RG} (${LOCATION})"
+az group create -n "$RG" -l "$LOCATION" --output none
+
+echo ">> Storage account ${SA} + container tfstate (remote state)"
+az storage account create -g "$RG" -n "$SA" -l "$LOCATION" \
+  --sku Standard_LRS --kind StorageV2 --min-tls-version TLS1_2 \
+  --allow-blob-public-access false --output none
+az storage container create --name tfstate --account-name "$SA" --auth-mode key --output none
+
+echo ">> Container registry ${ACR} (Basic)"
+az acr create -g "$RG" -n "$ACR" -l "$LOCATION" --sku Basic --admin-enabled true --output none
+
+cat <<EOF
+
+================================================================
+Bootstrap done. Put these values in .azure-pipelines.yml:
+
+  tfstateResourceGroup:  '${RG}'
+  tfstateStorageAccount: '${SA}'
+  acrName:               '${ACR}'
+================================================================
+EOF

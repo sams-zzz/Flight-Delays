@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest==8.3.4
+# only needed on your laptop to download the real dataset (scripts/prepare_data.py)
+kagglehub==0.3.4
