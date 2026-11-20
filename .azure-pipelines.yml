@@ -18,8 +18,8 @@ pr:
 variables:
   azureServiceConnection: 'sc-flights'          # name of your Azure Resource Manager service connection
   tfstateResourceGroup: 'rg-flights-bootstrap'  # printed by bootstrap.sh
-  tfstateStorageAccount: 'CHANGE_ME'            # printed by bootstrap.sh
-  acrName: 'CHANGE_ME'                          # printed by bootstrap.sh
+  tfstateStorageAccount: 'tfstateflights7a76bab5'            # printed by bootstrap.sh
+  acrName: 'acrflights7a76bab5'                          # printed by bootstrap.sh
   terraformVersion: '1.13.3'
   imageTag: '$(Build.BuildId)'
 

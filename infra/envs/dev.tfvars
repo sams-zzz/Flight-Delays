@@ -1,6 +1,6 @@
 # DEV: deployed automatically after every merge to main.
 environment = "dev"
-location    = "francecentral"
+location    = "denmarkeast"
 
 archive_retention_days = 7
 

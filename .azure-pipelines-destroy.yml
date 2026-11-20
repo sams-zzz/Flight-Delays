@@ -17,8 +17,8 @@ variables:
   # Same values as in .azure-pipelines.yml
   azureServiceConnection: 'sc-flights'
   tfstateResourceGroup: 'rg-flights-bootstrap'
-  tfstateStorageAccount: 'CHANGE_ME'
-  acrName: 'CHANGE_ME'
+  tfstateStorageAccount: 'tfstateflights7a76bab5'
+  acrName: 'acrflights7a76bab5'
   terraformVersion: '1.13.3'
 
 pool:

@@ -16,7 +16,7 @@ variable "environment" {
 variable "location" {
   description = "Azure region. Must be allowed by your subscription (Azure for Students restricts regions)."
   type        = string
-  default     = "francecentral"
+  default     = "denmarkeast"
 }
 
 variable "tags" {

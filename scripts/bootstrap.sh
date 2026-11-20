@@ -7,10 +7,10 @@
 #   * an Azure Container Registry (ACR) to store the Docker image
 # and registers the Azure resource providers the project uses.
 #
-# Usage: bash scripts/bootstrap.sh [location]      (default: francecentral)
+# Usage: bash scripts/bootstrap.sh [location]      (default: denmarkeast)
 set -euo pipefail
 
-LOCATION="${1:-francecentral}"
+LOCATION="${1:-denmarkeast}"
 RG="rg-flights-bootstrap"
 SUFFIX="$(az account show --query id -o tsv | tr -d '-' | cut -c1-8)"
 SA="tfstateflights${SUFFIX}"
@@ -23,8 +23,26 @@ for ns in Microsoft.App Microsoft.OperationalInsights Microsoft.KeyVault Microso
   echo "   $ns registered"
 done
 
-echo ">> Resource group ${RG} (${LOCATION})"
-az group create -n "$RG" -l "$LOCATION" --output none
+# "Azure for Students" only allows a handful of regions (Azure Policy). Show
+# them so a "RequestDisallowedByAzure" error is easy to fix.
+ALLOWED="$(az policy assignment list \
+  --query "[].parameters.listOfAllowedLocations.value[]" -o tsv 2>/dev/null | sort -u | tr '\n' ' ')"
+if [ -n "$ALLOWED" ]; then
+  echo ">> Regions allowed by your subscription policy: ${ALLOWED}"
+  if ! grep -qw "$LOCATION" <<<"$ALLOWED"; then
+    echo "!! '${LOCATION}' is not allowed. Re-run with one of them: bash scripts/bootstrap.sh <region>" >&2
+    exit 1
+  fi
+fi
+
+# A resource group's own location does not limit where its resources go, so
+# if it already exists (e.g. from an earlier failed run) just reuse it.
+if [ "$(az group exists -n "$RG")" = "true" ]; then
+  echo ">> Resource group ${RG} already exists ($(az group show -n "$RG" --query location -o tsv)), reusing it"
+else
+  echo ">> Resource group ${RG} (${LOCATION})"
+  az group create -n "$RG" -l "$LOCATION" --output none
+fi
 
 echo ">> Storage account ${SA} + container tfstate (remote state)"
 az storage account create -g "$RG" -n "$SA" -l "$LOCATION" \
