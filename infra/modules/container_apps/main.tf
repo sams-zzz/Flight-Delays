@@ -12,12 +12,21 @@ locals {
   }
 }
 
+# The "Consumption" workload profile forces a STANDARD environment.
+# Without it, Azure may create an "express" environment, which does not
+# support jobs (error ExpressEnvironmentResourceNotSupported).
+# Billing stays pay-per-second, exactly like before.
 resource "azurerm_container_app_environment" "this" {
-  name                       = "cae-${var.name_prefix}"
+  name                       = "cae-${var.name_prefix}-std"
   location                   = var.location
   resource_group_name        = var.resource_group_name
   log_analytics_workspace_id = var.log_analytics_workspace_id
   tags                       = var.tags
+
+  workload_profile {
+    name                  = "Consumption"
+    workload_profile_type = "Consumption"
+  }
 }
 
 # ---------------------------------------------------------------- pipeline job
@@ -26,6 +35,7 @@ resource "azurerm_container_app_job" "pipeline" {
   location                     = var.location
   resource_group_name          = var.resource_group_name
   container_app_environment_id = azurerm_container_app_environment.this.id
+  workload_profile_name        = "Consumption"
   replica_timeout_in_seconds   = 1800
   replica_retry_limit          = 0
   tags                         = var.tags
@@ -88,6 +98,7 @@ resource "azurerm_container_app" "dashboard" {
   name                         = "ca-${var.name_prefix}-dashboard"
   resource_group_name          = var.resource_group_name
   container_app_environment_id = azurerm_container_app_environment.this.id
+  workload_profile_name        = "Consumption"
   revision_mode                = "Single"
   tags                         = var.tags
 

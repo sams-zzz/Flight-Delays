@@ -441,6 +441,7 @@ az group delete -n rg-flights-bootstrap
 | Dashboard says "No data yet" | No month processed yet | Upload data (section 6), load months, `az containerapp job start ...` |
 | *Data* page says no monthly file in `source` | Data not uploaded to this environment | `bash scripts/upload_source.sh dev` |
 | A month shows an error on the Data page | Bad file in `landing` | It's in `archive/failed/`. See the job logs: Job → *Execution history* → *Logs* |
+| *ExpressEnvironmentResourceNotSupported: 'Job' resources are not supported on express environments* | Azure created a Container Apps "express" environment, which has no jobs | Fixed in `modules/container_apps/main.tf`: the environment declares a `Consumption` workload profile, which forces a standard environment |
 | Key Vault name already exists | A soft-deleted vault with that name | Can't happen with the random suffix; if it does, `az keyvault purge -n <name>` |
 
 To see the job's logs: Azure portal → `caj-flights-<env>-pipeline` → **Execution history** → a run → **Console logs**. You can also query `ContainerAppConsoleLogs_CL` in Log Analytics.
