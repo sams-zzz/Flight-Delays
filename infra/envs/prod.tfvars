@@ -1,6 +1,6 @@
 # PROD: deployed after dev, only once someone approves in Azure DevOps.
 environment = "prod"
-location    = "denmarkeast"
+location = "switzerlandnorth"
 
 archive_retention_days = 30
 
