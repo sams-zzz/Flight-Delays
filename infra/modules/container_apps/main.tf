@@ -29,6 +29,23 @@ resource "azurerm_container_app_environment" "this" {
   }
 }
 
+# The workload profile above is NOT enough: Azure still creates an "express"
+# environment unless the request sets environmentMode = "WorkloadProfiles".
+# The azurerm provider cannot set this property, so we send it ourselves with
+# a PATCH (azapi provider). This also converts an environment that was
+# already created as express, in place.
+resource "azapi_resource_action" "workload_profiles_mode" {
+  type        = "Microsoft.App/managedEnvironments@2025-10-02-preview"
+  resource_id = azurerm_container_app_environment.this.id
+  method      = "PATCH"
+
+  body = {
+    properties = {
+      environmentMode = "WorkloadProfiles"
+    }
+  }
+}
+
 # ---------------------------------------------------------------- pipeline job
 resource "azurerm_container_app_job" "pipeline" {
   name                         = "caj-${var.name_prefix}-pipeline"
@@ -39,6 +56,9 @@ resource "azurerm_container_app_job" "pipeline" {
   replica_timeout_in_seconds   = 1800
   replica_retry_limit          = 0
   tags                         = var.tags
+
+  # The job can only be created once the environment is no longer express.
+  depends_on = [azapi_resource_action.workload_profiles_mode]
 
   schedule_trigger_config {
     cron_expression          = var.pipeline_cron

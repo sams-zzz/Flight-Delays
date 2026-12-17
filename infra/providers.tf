@@ -22,3 +22,9 @@ provider "azurerm" {
     }
   }
 }
+
+provider "azapi" {
+  # Same login as azurerm: it reads the ARM_* environment variables set by
+  # scripts/ci/terraform.sh, or your `az login` session on a laptop.
+  skip_provider_registration = true
+}

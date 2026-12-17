@@ -235,7 +235,11 @@ acrName:               'acrflightsxxxxxxxx'
 3. **The pipelines**:
    - *Pipelines → New pipeline → GitHub*. Select your repository, then *Existing Azure Pipelines YAML file* → `/.azure-pipelines.yml` → **Run**.
    - Optional: repeat with `/.azure-pipelines-destroy.yml` and rename it "destroy".
-4. **Protect `main`** (chapter 5): on GitHub, *Settings → Branches → Add rule* for `main`. Require a pull request and require the Azure Pipelines check to pass.
+4. **Protect `main`** (chapter 5): do this **after** the pipeline has run at least once, otherwise GitHub doesn't list its check yet.
+   - On GitHub: repo *Settings → Branches → Add classic branch protection rule* (or *Settings → Rules → Rulesets → New branch ruleset*). Branch name pattern: `main`.
+   - Tick **Require a pull request before merging** (untick *Require approvals* if you work alone).
+   - Tick **Require status checks to pass before merging**, search `Azure` and select the pipeline's check.
+   - On a **private** repo, this needs GitHub Pro/Team (free with GitHub Education), or make the repo public.
 
 ### Step 4: first deployment
 
@@ -441,7 +445,7 @@ az group delete -n rg-flights-bootstrap
 | Dashboard says "No data yet" | No month processed yet | Upload data (section 6), load months, `az containerapp job start ...` |
 | *Data* page says no monthly file in `source` | Data not uploaded to this environment | `bash scripts/upload_source.sh dev` |
 | A month shows an error on the Data page | Bad file in `landing` | It's in `archive/failed/`. See the job logs: Job → *Execution history* → *Logs* |
-| *ExpressEnvironmentResourceNotSupported: 'Job' resources are not supported on express environments* | Azure created a Container Apps "express" environment, which has no jobs | Fixed in `modules/container_apps/main.tf`: the environment declares a `Consumption` workload profile, which forces a standard environment |
+| *ExpressEnvironmentResourceNotSupported: 'Job' resources are not supported on express environments* | Azure created a Container Apps "express" environment, which has no jobs. A `Consumption` workload profile alone does not prevent it | Fixed in `modules/container_apps/main.tf`: an `azapi_resource_action` PATCHes the environment with `environmentMode = "WorkloadProfiles"` (azurerm cannot set it), and the job waits for it. If it still fails, delete the environment and the dashboard in the portal, then re-run the pipeline |
 | Key Vault name already exists | A soft-deleted vault with that name | Can't happen with the random suffix; if it does, `az keyvault purge -n <name>` |
 
 To see the job's logs: Azure portal → `caj-flights-<env>-pipeline` → **Execution history** → a run → **Console logs**. You can also query `ContainerAppConsoleLogs_CL` in Log Analytics.

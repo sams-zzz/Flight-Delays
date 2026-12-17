@@ -6,6 +6,12 @@ terraform {
       source  = "hashicorp/azurerm"
       version = "~> 4.40"
     }
+    # Used for the few Azure settings azurerm cannot set yet
+    # (Container Apps environment mode, see modules/container_apps).
+    azapi = {
+      source  = "Azure/azapi"
+      version = "~> 2.4"
+    }
     random = {
       source  = "hashicorp/random"
       version = "~> 3.6"
