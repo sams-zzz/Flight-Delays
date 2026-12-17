@@ -206,7 +206,7 @@ Do these steps **in order**. Steps 1 to 3 are done **once**, by **one** member o
 
 ### Step 1: check which Azure regions you are allowed to use
 
-Student subscriptions only allow some regions. In the Azure portal, open **Policy → Assignments** and look for **Allowed locations**. The project uses `francecentral` by default. If it isn't allowed, change `location` in `infra/envs/dev.tfvars` and `infra/envs/prod.tfvars`, and pass the region to the bootstrap script below.
+Student subscriptions only allow some regions. In the Azure portal, open **Policy → Assignments** and look for **Allowed locations**. The project is deployed in `switzerlandnorth`. Container Apps doesn't exist in every region (for example not in `denmarkeast`), so pick a region that is both allowed and offers Container Apps: `bash scripts/diagnose.sh` checks both. If needed, change `location` in `infra/envs/dev.tfvars` and `infra/envs/prod.tfvars`.
 
 ### Step 2: bootstrap (creates the Terraform state storage and the image registry)
 
@@ -255,7 +255,7 @@ Push to `main` (or click *Run*). The pipeline:
 At the end of each CD stage, the log shows the outputs:
 
 ```
-dashboard_url        = "https://ca-flights-dev-dashboard.<random>.francecentral.azurecontainerapps.io"
+dashboard_url        = "https://ca-flights-dev-dashboard.<random>.switzerlandnorth.azurecontainerapps.io"
 key_vault_name       = "kv-flights-dev-ab12cd"
 pipeline_job_name    = "caj-flights-dev-pipeline"
 resource_group_name  = "rg-flights-dev"
@@ -328,7 +328,7 @@ git commit -am "Reduce archive retention to 3 days" && git push -u origin featur
 1. Open a **pull request** on GitHub. CI runs. Show the `terraform plan` step: *"1 to change"*.
 2. **Merge** (the merge owner, chapter 4). BUILD → CD_DEV applies automatically.
 3. Show the change in the Azure portal (dev).
-4. **Approve** CD_PROD and show the change in prod.
+4. **Approve** CD_PROD and show the change in prod. *(Skipped while prod is turned off, see section 5, step 4: edit only `dev.tfvars` for the demo.)*
 
 Tip: rehearse once, and keep the infrastructure deployed the day before. In-place changes like these apply in 1 to 2 minutes. Avoid changes that recreate the whole Container Apps environment during the demo.
 
