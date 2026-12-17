@@ -250,6 +250,8 @@ Push to `main` (or click *Run*). The pipeline:
 3. **CD_DEV** runs `terraform apply` for dev. The first time takes about 5 to 10 minutes.
 4. **CD_PROD** waits for your approval. Click **Review → Approve**, then it deploys prod.
 
+> **Prod is currently turned off** (`deployProd: 'false'` in `.azure-pipelines.yml`), so CD_PROD shows as *skipped*. Our Azure for Students subscription allows only **one** Container Apps environment, and dev uses it (error `MaxNumberOfGlobalEnvironmentsInSubExceeded`). The prod stage, its approval gate and `envs/prod.tfvars` are kept as is: set `deployProd: 'true'` on a subscription that allows a second environment.
+
 At the end of each CD stage, the log shows the outputs:
 
 ```
@@ -441,6 +443,7 @@ az group delete -n rg-flights-bootstrap
 | *Quota exceeded* / *cores* | Student vCPU quota | Lower `pipeline_cpu` (e.g. 1) |
 | Pipeline can't find the service connection | Name mismatch or not authorized | The name must be exactly `sc-flights`, with "Grant access to all pipelines" ticked |
 | `terraform init`: *storage account not found* | `tfstateStorageAccount` still `CHANGE_ME` | Paste the bootstrap values into both pipeline YAML files |
+| *MaxNumberOfGlobalEnvironmentsInSubExceeded: cannot have more than 1 Container App Environments* | The subscription allows only one Container Apps environment (Azure for Students), and another one exists (another project, or prod) | List them with `az containerapp env list -o table` and delete the unused one. This is why prod is turned off (`deployProd`) |
 | Prod deployed without asking for approval | Environment `flights-prod` created by the pipeline itself | Add the approval (step 3.2); it applies from the next run |
 | Dashboard says "No data yet" | No month processed yet | Upload data (section 6), load months, `az containerapp job start ...` |
 | *Data* page says no monthly file in `source` | Data not uploaded to this environment | `bash scripts/upload_source.sh dev` |

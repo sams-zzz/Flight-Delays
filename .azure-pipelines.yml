@@ -3,7 +3,6 @@
 #   Pull request to main -> CI only (tests, fmt, tfsec, terraform test, plan)
 #   Merge to main        -> CI -> BUILD image -> CD_DEV (auto) -> CD_PROD (manual approval)
 #
-# Before the first run, replace the 3 CHANGE_ME values below with what
 # scripts/bootstrap.sh printed, and create the service connection and the
 # "flights-prod" environment (see README, step 3).
 
@@ -21,6 +20,10 @@ variables:
   tfstateStorageAccount: 'tfstateflights7a76bab5'            # printed by bootstrap.sh
   acrName: 'acrflights7a76bab5'                          # printed by bootstrap.sh
   terraformVersion: '1.13.3'
+  # Prod is turned off: the Azure for Students subscription allows only ONE
+  # Container Apps environment, and dev uses it. Set to 'true' to deploy prod
+  # (needs a subscription that allows a second environment).
+  deployProd: 'false'
   imageTag: '$(Build.BuildId)'
 
 pool:
@@ -126,7 +129,7 @@ stages:
   - stage: CD_PROD
     displayName: 'Deploy PROD (manual approval)'
     dependsOn: CD_DEV
-    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), eq(variables['deployProd'], 'true'))
     jobs:
       # A "deployment" job targets an Azure DevOps Environment. The approval
       # configured on that environment pauses the pipeline here until someone
