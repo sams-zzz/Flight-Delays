@@ -13,7 +13,7 @@ dashboard_min_replicas = 0
 dashboard_max_replicas = 1
 
 key_vault_purge_protection = false
-key_vault_admin_object_ids = []
+key_vault_admin_object_ids = ["17e421ef-92c3-47ed-b9e0-87c2900287a5"]
 
 tags = {
   owner = "group-flights"
