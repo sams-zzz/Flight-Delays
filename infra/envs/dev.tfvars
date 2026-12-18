@@ -2,7 +2,7 @@
 environment = "dev"
 location    = "switzerlandnorth"
 
-archive_retention_days = 7
+archive_retention_days = 3
 
 pipeline_cron = "*/10 * * * *"
 pipeline_cpu  = 1
